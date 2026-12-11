@@ -1,0 +1,62 @@
+name: Deploy backend to Hugging Face Spaces
+
+# Free Docker hosting. Needs, in GitHub repo settings:
+#   secret   HF_TOKEN  - Hugging Face access token with write access
+#   variable HF_SPACE  - e.g. your-hf-username/decisio-api
+# The LLM key is NOT stored here: set LLM_API_KEY as a secret in the Space settings.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "deploy/huggingface/**"
+      - ".github/workflows/deploy-backend-hf.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hf-space
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - working-directory: backend
+        run: pip install -r requirements-dev.txt && pytest -q
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Push backend folder to the Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE: ${{ vars.HF_SPACE }}
+        run: |
+          if [ -z "$HF_TOKEN" ] || [ -z "$HF_SPACE" ]; then
+            echo "::notice::HF_TOKEN or HF_SPACE not configured; skipping deploy."
+            exit 0
+          fi
+          HF_USER="${HF_SPACE%%/*}"
+          git clone --depth 1 "https://${HF_USER}:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE}" space
+          rsync -a --delete \
+            --exclude .git --exclude README.md --exclude tests --exclude .venv \
+            --exclude requirements-dev.txt --exclude pytest.ini \
+            backend/ space/
+          cp deploy/huggingface/README.md space/README.md
+          cd space
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "No changes to deploy"; exit 0; fi
+          git commit -m "Deploy ${GITHUB_SHA::7} from GitHub"
+          git push

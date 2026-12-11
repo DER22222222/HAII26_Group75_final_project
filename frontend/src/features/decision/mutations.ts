@@ -1,0 +1,115 @@
+/** Pure project updates. Every AI-originated change passes through one of these only after the user confirms it. */
+import type { Criterion, DecisionInput, DraftCriterion, Evaluation, Project } from "../../types/decision";
+import { newId } from "./store";
+
+const key = (e: { alternative_id: string; criterion_id: string }) => `${e.alternative_id}:${e.criterion_id}`;
+
+export function getEvaluation(p: DecisionInput, altId: string, critId: string): Evaluation | undefined {
+  return p.evaluations.find((e) => e.alternative_id === altId && e.criterion_id === critId);
+}
+
+export function upsertEvaluation(p: Project, altId: string, critId: string, patch: Partial<Evaluation>): Project {
+  const existing = getEvaluation(p, altId, critId);
+  const base: Evaluation = existing ?? {
+    alternative_id: altId,
+    criterion_id: critId,
+    score: null,
+    rationale: "",
+    source_url: null,
+    is_ai_estimate: false,
+  };
+  const updated = { ...base, ...patch };
+  const others = p.evaluations.filter((e) => key(e) !== key(updated));
+  return { ...p, evaluations: [...others, updated] };
+}
+
+export function setScore(p: Project, altId: string, critId: string, score: number | null): Project {
+  // A user-entered score is user-confirmed, so it is no longer an AI estimate.
+  return upsertEvaluation(p, altId, critId, { score, is_ai_estimate: false });
+}
+
+export function addCriterion(p: Project, draft: DraftCriterion, origin: "user" | "ai" = "user"): Project {
+  const c: Criterion = {
+    id: newId(),
+    name: draft.name,
+    description: draft.description,
+    criterion_type: draft.type,
+    weight: draft.suggested_weight,
+    is_active: true,
+    origin,
+  };
+  return { ...p, criteria: [...p.criteria, c], baseline_weights: { ...p.baseline_weights, [c.id]: c.weight } };
+}
+
+export function updateCriterion(p: Project, id: string, patch: Partial<Criterion>): Project {
+  return { ...p, criteria: p.criteria.map((c) => (c.id === id ? { ...c, ...patch } : c)) };
+}
+
+export function removeCriterion(p: Project, id: string): Project {
+  const baseline = { ...p.baseline_weights };
+  delete baseline[id];
+  return {
+    ...p,
+    criteria: p.criteria.filter((c) => c.id !== id),
+    evaluations: p.evaluations.filter((e) => e.criterion_id !== id),
+    baseline_weights: baseline,
+  };
+}
+
+export function addAlternative(p: Project, name: string, description = ""): Project {
+  return { ...p, alternatives: [...p.alternatives, { id: newId(), name, description }] };
+}
+
+export function updateAlternative(p: Project, id: string, patch: { name?: string; description?: string }): Project {
+  return { ...p, alternatives: p.alternatives.map((a) => (a.id === id ? { ...a, ...patch } : a)) };
+}
+
+export function removeAlternative(p: Project, id: string): Project {
+  return {
+    ...p,
+    alternatives: p.alternatives.filter((a) => a.id !== id),
+    evaluations: p.evaluations.filter((e) => e.alternative_id !== id),
+  };
+}
+
+export function setWeight(p: Project, id: string, weight: number): Project {
+  const w = Math.max(0, Math.min(100, Number.isFinite(weight) ? weight : 0));
+  return updateCriterion(p, id, { weight: w });
+}
+
+export function resetToBaseline(p: Project): Project {
+  return { ...p, criteria: p.criteria.map((c) => ({ ...c, weight: p.baseline_weights[c.id] ?? c.weight })) };
+}
+
+export function saveAsBaseline(p: Project): Project {
+  return { ...p, baseline_weights: Object.fromEntries(p.criteria.map((c) => [c.id, c.weight])) };
+}
+
+export function baselineInput(p: Project): DecisionInput {
+  return resetToBaseline(p);
+}
+
+/** Fingerprint of everything that affects the ranking, to detect stale AI explanations. */
+export function modelKey(p: DecisionInput): string {
+  const crit = p.criteria.map((c) => [c.id, c.is_active ? c.weight : -1]);
+  const scores = [...p.evaluations].sort((a, b) => key(a).localeCompare(key(b))).map((e) => [key(e), e.score]);
+  return JSON.stringify([crit, scores, p.alternatives.map((a) => a.id)]);
+}
+
+/** Only the fields the API needs: strips chat history and UI state (SSD 5.3, NFR-04). */
+export function toDecisionInput(p: DecisionInput): DecisionInput {
+  return {
+    title: p.title,
+    problem_statement: p.problem_statement,
+    criteria: p.criteria.map(({ id, name, description, criterion_type, weight, is_active }) => ({
+      id,
+      name,
+      description,
+      criterion_type,
+      weight,
+      is_active,
+    })),
+    alternatives: p.alternatives.map(({ id, name, description }) => ({ id, name, description })),
+    evaluations: p.evaluations,
+  };
+}

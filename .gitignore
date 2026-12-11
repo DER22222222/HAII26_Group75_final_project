@@ -1,0 +1,24 @@
+# secrets
+.env
+.env.*
+!.env.example
+!frontend/.env.example
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# node
+node_modules/
+dist/
+
+# os / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# local Claude settings
+.claude/
