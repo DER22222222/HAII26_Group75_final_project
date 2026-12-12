@@ -40,6 +40,18 @@ def status_markdown() -> str:
 服務不保存任何決策專案；專案只存在使用者自己的瀏覽器。"""
 
 
+try:  # ZeroGPU hardware (the only free option for new Spaces) preinstalls `spaces`.
+    import spaces
+
+    @spaces.GPU
+    def _zero_gpu_marker() -> None:
+        """Never called. ZeroGPU expects at least one @spaces.GPU function at
+        startup; Decisio itself only needs CPU (scoring + calls to Gemini/Tavily)."""
+
+except ImportError:  # CPU hardware, local runs and CI
+    pass
+
+
 with gr.Blocks(title="Decisio API") as status_page:
     gr.Markdown(status_markdown())
 

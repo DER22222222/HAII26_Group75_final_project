@@ -29,7 +29,7 @@ Gemini 內建的 Google 搜尋在免費方案下可能沒有額度（2026-12-12 
 1. 登入 <https://huggingface.co> → **New Space**
    - Space name：`decisio-api`
    - SDK：**Gradio**（Blank）。不需要 Docker；部署時會用 repo 的 `deploy/huggingface/README.md` 設定覆蓋 Space 設定（Gradio 6.33.0、Python 3.12、入口 `space_app.py`）。
-   - Hardware：**CPU basic (free)**
+   - Hardware：**CPU basic (free)**。若免費帳號只能選 **ZeroGPU**（也是 Free），直接用它：後端只用 CPU，`space_app.py` 已處理 ZeroGPU 的啟動需求，不會用到 GPU 額度。不要訂閱 PRO。
    - Visibility：Public
 2. Space → **Settings → Variables and secrets**：
    - Secret `GEMINI_API_KEY` = 步驟 1 的金鑰（舊名稱 `LLM_API_KEY` 仍可用）
