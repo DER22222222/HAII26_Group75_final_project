@@ -31,7 +31,7 @@ TEMPLATES: list[tuple[re.Pattern, str, list[DraftCriterion]]] = [
             C(name="研究契合度", description="研究方向與自己興趣的契合程度", suggested_weight=30),
             C(name="指導風格", description="指導教授的指導方式與實驗室文化", suggested_weight=25),
             C(name="職涯發展", description="畢業後就業或升學的機會", suggested_weight=25),
-            C(name="生活成本", description="學費與生活開銷（請以 0–10 的可負擔程度評分）", type="cost", suggested_weight=20),
+            C(name="生活成本", description="學費與生活開銷（請以 0–10 的可負擔程度評分）", type="DESIRABILITY", score_direction_note="10 = 負擔最低／最理想；0 = 負擔最高", suggested_weight=20),
         ],
     ),
     (
@@ -41,14 +41,14 @@ TEMPLATES: list[tuple[re.Pattern, str, list[DraftCriterion]]] = [
             C(name="薪資福利", description="薪資、獎金與福利", suggested_weight=30),
             C(name="成長空間", description="學習機會與升遷路徑", suggested_weight=25),
             C(name="工作生活平衡", description="工時、彈性與壓力", suggested_weight=25),
-            C(name="通勤距離", description="通勤時間與成本（請以 0–10 的可接受程度評分）", type="cost", suggested_weight=20),
+            C(name="通勤距離", description="通勤時間與成本（請以 0–10 的可接受程度評分）", type="DESIRABILITY", score_direction_note="10 = 負擔最低／最理想；0 = 負擔最高", suggested_weight=20),
         ],
     ),
     (
         re.compile(r"租屋|房子|公寓|宿舍|apartment|rent|housing", re.I),
         "租屋選擇",
         [
-            C(name="租金", description="每月租金與押金（請以 0–10 的可負擔程度評分）", type="cost", suggested_weight=30),
+            C(name="租金", description="每月租金與押金（請以 0–10 的可負擔程度評分）", type="DESIRABILITY", score_direction_note="10 = 負擔最低／最理想；0 = 負擔最高", suggested_weight=30),
             C(name="交通便利", description="到學校或公司的距離與交通", suggested_weight=25),
             C(name="居住品質", description="空間、採光、隔音與設備", suggested_weight=25),
             C(name="生活機能", description="周邊餐飲、超市與安全", suggested_weight=20),
@@ -58,9 +58,9 @@ TEMPLATES: list[tuple[re.Pattern, str, list[DraftCriterion]]] = [
 
 DEFAULT_CRITERIA = [
     C(name="品質", description="效果、品質或滿意度", suggested_weight=30),
-    C(name="成本", description="金錢或時間成本（請以 0–10 的可負擔程度評分）", type="cost", suggested_weight=30),
+    C(name="成本", description="金錢或時間成本（請以 0–10 的可負擔程度評分）", type="DESIRABILITY", score_direction_note="10 = 負擔最低／最理想；0 = 負擔最高", suggested_weight=30),
     C(name="便利性", description="取得與使用的方便程度", suggested_weight=20),
-    C(name="風險", description="不確定性或可能的負面後果（10 = 風險最低）", type="cost", suggested_weight=20),
+    C(name="風險", description="不確定性或可能的負面後果", type="DESIRABILITY", score_direction_note="10 = 風險最低；0 = 風險最高", suggested_weight=20),
 ]
 
 EXTRA_CRITERIA = [
@@ -112,7 +112,7 @@ def _f(x: float | None) -> str:
 def explain(project: DecisionInput, calc: CalculationResult | None, sens: SensitivityResult | None) -> ExplainResult:
     if calc is None or not calc.ranking or calc.ranking[0].score is None:
         return ExplainResult(
-            summary="目前還無法計算排名：請確認至少有一個方案、一個正權重的準則，以及至少一項評分。",
+            summary="目前還無法產生確認排名：請確認至少有一個正權重的準則，且方案的評分都已確認（或改用暫定計算）。",
             uncertainty_notes=["尚未有足夠資料。"],
         )
     alt_names = {a.id: a.name for a in project.alternatives}

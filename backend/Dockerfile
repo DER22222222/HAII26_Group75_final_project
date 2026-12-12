@@ -12,7 +12,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app
 
 # Run as a non-root user (Hugging Face Spaces also runs containers as uid 1000).
-RUN useradd --create-home --uid 1000 decisio
+RUN useradd --create-home --uid 1000 decisio && mkdir -p /data && chown decisio /data
 USER decisio
 
 EXPOSE 8000

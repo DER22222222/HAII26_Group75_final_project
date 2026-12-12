@@ -22,3 +22,6 @@ Thumbs.db
 
 # local Claude settings
 .claude/
+
+# Benchmark recordings contain raw web search results
+backend/benchmarks/recordings/

@@ -20,8 +20,11 @@ This Space is deployed automatically from the GitHub repository. Configure these
 
 | Name | Type | Example |
 |---|---|---|
-| `LLM_API_KEY` | Secret | Google AI Studio key |
-| `LLM_PROVIDER` | Variable | `gemini` |
+| `GEMINI_API_KEY` | Secret | Google AI Studio key (also enables research) |
+| `AI_PROVIDER` | Variable | `gemini` |
+| `TAVILY_API_KEY` | Secret | Tavily key: web search for research |
 | `CORS_ORIGINS` | Variable | `https://der22222222.github.io` |
+| `RESEARCH_MAX_REQUESTS_PER_HOUR` | Variable (optional) | `10` |
+| `ENABLE_SCORE_DRAFTS` | Variable (optional) | `true` |
 
-Without `LLM_API_KEY` the API runs its offline rule-based assistant.
+Without `GEMINI_API_KEY` the API runs its offline rule-based assistant and research is disabled. Do not set `DATABASE_URL` here: the Space disk is ephemeral.

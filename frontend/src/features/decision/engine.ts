@@ -7,6 +7,7 @@
  * shared/fixtures/demo_project.json.
  */
 import type {
+  CalculationMode,
   CalculationResult,
   CriterionContribution,
   CriterionSensitivity,
@@ -19,6 +20,7 @@ import type {
 } from "../../types/decision";
 
 const EPS = 1e-9;
+const EDGE = 1e-6; // sensitivity: read the leader this far inside 0% / 100%
 
 export class DecisionError extends Error {
   constructor(
@@ -57,12 +59,22 @@ function compareText(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0; // code-point order, same as Python
 }
 
-export function calculate(data: DecisionInput, overrides?: Record<string, number>): CalculationResult {
+/**
+ * Only CONFIRMED evaluations count; pending AI drafts, rejected and unknown
+ * values are missing (SSD v1.1 FR-19, 5.4). CONFIRMED_ONLY leaves incomplete
+ * alternatives unranked; PROVISIONAL renormalizes over covered weight.
+ */
+export function calculate(
+  data: DecisionInput,
+  overrides?: Record<string, number>,
+  mode: CalculationMode = "CONFIRMED_ONLY",
+): CalculationResult {
   const norm = normalizeWeights(activeWeights(data, overrides));
   if (data.alternatives.length === 0) throw new DecisionError("NO_ALTERNATIVES", "請至少新增一個候選方案。");
 
   const critName = new Map(data.criteria.map((c) => [c.id, c.name]));
   const evals = new Map(data.evaluations.map((e) => [`${e.alternative_id}\u0000${e.criterion_id}`, e]));
+  const pendingExcluded = data.evaluations.filter((e) => e.review_status === "PENDING" && e.score !== null).length;
 
   const rows: RankedAlternative[] = data.alternatives.map((alt) => {
     const breakdown: CriterionContribution[] = [];
@@ -72,7 +84,8 @@ export function calculate(data: DecisionInput, overrides?: Record<string, number
     let usesAi = false;
     for (const [cid, w] of Object.entries(norm)) {
       const ev = evals.get(`${alt.id}\u0000${cid}`);
-      const score = ev?.score ?? null;
+      const usable = !!ev && (ev.review_status ?? "CONFIRMED") === "CONFIRMED" && ev.score !== null;
+      const score = usable ? ev!.score : null;
       let contribution: number | null = null;
       if (score === null) {
         missing.push(cid);
@@ -80,19 +93,28 @@ export function calculate(data: DecisionInput, overrides?: Record<string, number
         contribution = w * score;
         covered += w;
         total += contribution;
-        usesAi = usesAi || !!ev?.is_ai_estimate;
+        usesAi = usesAi || ev!.score_origin === "AI" || ev!.score_origin === "HUMAN_EDITED_AI";
       }
-      breakdown.push({ criterion_id: cid, criterion_name: critName.get(cid) ?? cid, weight_normalized: w, score, contribution });
+      breakdown.push({
+        criterion_id: cid,
+        criterion_name: critName.get(cid) ?? cid,
+        weight_normalized: w,
+        score,
+        contribution,
+        score_origin: usable ? (ev!.score_origin ?? "HUMAN") : null,
+      });
     }
+    const complete = missing.length === 0;
+    const rankable = covered > EPS && (complete || mode === "PROVISIONAL");
     return {
       alternative_id: alt.id,
       name: alt.name,
-      score: covered > EPS ? total / covered : null,
+      score: rankable ? total / covered : null,
       rank: null,
       coverage: covered,
-      is_complete: missing.length === 0,
+      is_complete: complete,
       missing_criteria: missing,
-      uses_ai_estimates: usesAi,
+      uses_ai_scores: usesAi,
       breakdown,
     };
   });
@@ -117,15 +139,24 @@ export function calculate(data: DecisionInput, overrides?: Record<string, number
 
   const hasMissing = rows.some((r) => !r.is_complete);
   const warnings: string[] = [];
-  if (hasMissing) warnings.push("部分方案缺少評分：缺漏的準則不計入，並以其餘權重重新正規化，因此排名為暫定結果。");
-  if (unscored.length) warnings.push(`${unscored.map((r) => r.name).join("、")} 沒有任何有效評分，未納入排名。`);
-  if (rows.some((r) => r.uses_ai_estimates)) warnings.push("部分評分為 AI 估計值，尚待使用者確認。");
+  if (hasMissing && mode === "CONFIRMED_ONLY") {
+    const names = rows.filter((r) => !r.is_complete).map((r) => r.name).join("、");
+    warnings.push(`${names} 尚有未確認的評分，未納入確認排名。可補齊評分、停用該準則，或改用暫定計算。`);
+  } else if (hasMissing) {
+    warnings.push("暫定計算：缺漏的準則不計入，並以其餘權重重新正規化；請勿直接與完整評分的方案比較。");
+    if (unscored.length) warnings.push(`${unscored.map((r) => r.name).join("、")} 沒有任何已確認的評分，未納入排名。`);
+  }
+  if (pendingExcluded) warnings.push(`有 ${pendingExcluded} 個待審核的 AI 評分草稿未納入計算。`);
 
+  const status = !hasMissing ? "COMPLETE" : mode === "CONFIRMED_ONLY" ? "INCOMPLETE" : "PROVISIONAL";
   return {
+    mode,
+    status,
     ranking: [...scored, ...unscored],
     weights_normalized: norm,
     has_missing_data: hasMissing,
-    is_provisional: hasMissing || unscored.length > 0,
+    is_provisional: status === "PROVISIONAL",
+    pending_drafts_excluded: pendingExcluded,
     warnings,
   };
 }
@@ -145,8 +176,33 @@ export function redistribute(norm: Record<string, number>, criterionId: string, 
   return out;
 }
 
-export function sensitivity(data: DecisionInput, steps = 100, bisectIterations = 40): SensitivityResult {
-  const base = calculate(data);
+type Change = [number, string | null, string | null];
+
+/** A crossing exactly on a grid point appears as A -> tie -> B at one weight.
+ *  Report it as one change A -> B, or drop it when A leads on both sides
+ *  (found by benchmark B1). Mirrors _merge_point_ties in the Python engine. */
+function mergePointTies(points: Change[]): Change[] {
+  const merged: Change[] = [];
+  for (let i = 0; i < points.length; i++) {
+    const [t, left, right] = points[i];
+    const next = points[i + 1];
+    if (right === null && next && next[1] === null && Math.abs(next[0] - t) < 1e-6 && left !== null && next[2] !== null) {
+      if (left !== next[2]) merged.push([(t + next[0]) / 2, left, next[2]]);
+      i++;
+      continue;
+    }
+    merged.push([t, left, right]);
+  }
+  return merged;
+}
+
+export function sensitivity(
+  data: DecisionInput,
+  steps = 100,
+  bisectIterations = 40,
+  mode: CalculationMode = "CONFIRMED_ONLY",
+): SensitivityResult {
+  const base = calculate(data, undefined, mode);
   const norm = base.weights_normalized;
   const currentLeader = leaderOf(base);
   const critName = new Map(data.criteria.map((c) => [c.id, c.name]));
@@ -156,21 +212,25 @@ export function sensitivity(data: DecisionInput, steps = 100, bisectIterations =
     notes.push("至少需要兩個啟用中的準則才能進行敏感度分析。");
     return { current_leader_id: currentLeader, criteria: [], most_sensitive: null, notes };
   }
-  if (base.is_provisional) notes.push("目前有缺漏評分，敏感度結果同樣為暫定。");
+  if (base.status === "PROVISIONAL") notes.push("目前為暫定計算，敏感度結果同樣為暫定。");
+  else if (base.status === "INCOMPLETE") notes.push("評分不完整的方案未納入確認排名，因此也不在敏感度分析中。");
 
-  const run = (cid: string, w: number) => calculate(data, redistribute(norm, cid, w));
+  const run = (cid: string, w: number) => calculate(data, redistribute(norm, cid, w), mode);
 
   const criteria: CriterionSensitivity[] = Object.entries(norm).map(([cid, w0]) => {
     const grid = Array.from({ length: steps + 1 }, (_, i) => i / steps);
     const leaders: (string | null)[] = [];
     const series: SensitivityPoint[] = grid.map((w) => {
       const res = run(cid, w);
-      const lid = leaderOf(res);
+      // At exactly 0% / 100% alternatives that only differ in the vanished
+      // criteria tie for a single point; that is not an actionable reversal
+      // (found by benchmark B1), so read the leader just inside the range.
+      const lid = w <= 0 || w >= 1 ? leaderOf(run(cid, Math.min(Math.max(w, EDGE), 1 - EDGE))) : leaderOf(res);
       leaders.push(lid);
       return { weight: w, scores: Object.fromEntries(res.ranking.map((r) => [r.alternative_id, r.score])), leader_id: lid };
     });
 
-    const changes: [number, string | null, string | null][] = [];
+    const rawChanges: Change[] = [];
     for (let i = 1; i < grid.length; i++) {
       if (leaders[i] === leaders[i - 1]) continue;
       let lo = grid[i - 1];
@@ -181,8 +241,9 @@ export function sensitivity(data: DecisionInput, steps = 100, bisectIterations =
         if (leaderOf(run(cid, mid)) === left) lo = mid;
         else hi = mid;
       }
-      changes.push([(lo + hi) / 2, left, leaders[i]]);
+      rawChanges.push([(lo + hi) / 2, left, leaders[i]]);
     }
+    const changes = mergePointTies(rawChanges);
 
     const r6 = (x: number) => Math.round(x * 1e6) / 1e6;
     const intervals: LeaderInterval[] = [];
@@ -233,9 +294,12 @@ export function sensitivity(data: DecisionInput, steps = 100, bisectIterations =
 }
 
 /** Safe wrapper for UI: returns an error message instead of throwing. */
-export function tryCalculate(data: DecisionInput): { result: CalculationResult | null; error: DecisionError | null } {
+export function tryCalculate(
+  data: DecisionInput,
+  mode: CalculationMode = "CONFIRMED_ONLY",
+): { result: CalculationResult | null; error: DecisionError | null } {
   try {
-    return { result: calculate(data), error: null };
+    return { result: calculate(data, undefined, mode), error: null };
   } catch (e) {
     if (e instanceof DecisionError) return { result: null, error: e };
     throw e;

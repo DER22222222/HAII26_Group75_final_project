@@ -8,9 +8,9 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, BeforeValidator, Field
+from pydantic import BaseModel, BeforeValidator, Field, field_validator
 
-from app.schemas.decision import CalculationResult, DecisionInput, SensitivityResult
+from app.schemas.decision import CalculationMode, CalculationResult, DecisionInput, SensitivityResult
 
 
 def _trunc(limit: int):
@@ -41,9 +41,22 @@ class ParseRequest(BaseModel):
     language: Language = "zh-TW"
 
 
+class EvidenceRef(BaseModel):
+    """A user-CONFIRMED evidence item, sent so explanations can cite it (FR-09)."""
+
+    id: str = Field(max_length=64)
+    alternative_id: str = Field(max_length=64)
+    criterion_id: str | None = Field(default=None, max_length=64)
+    claim_text: str = Field(max_length=1000)
+    evidence_type: Literal["FACT", "INTERPRETATION", "ESTIMATE", "USER_OPINION"] = "FACT"
+    source_titles: list[Annotated[str, Field(max_length=300)]] = Field(default_factory=list, max_length=10)
+
+
 class ProjectRequest(BaseModel):
     project: DecisionInput
     language: Language = "zh-TW"
+    mode: CalculationMode = "CONFIRMED_ONLY"
+    evidence: list[EvidenceRef] = Field(default_factory=list, max_length=80)
 
 
 class ChatMessage(BaseModel):
@@ -61,8 +74,14 @@ class ChatRequest(ProjectRequest):
 class DraftCriterion(BaseModel):
     name: Annotated[str, _trunc(80), Field(min_length=1)]
     description: Text = ""
-    type: Literal["benefit", "cost"] = "benefit"
+    type: Literal["BENEFIT", "COST", "DESIRABILITY"] = "BENEFIT"
+    score_direction_note: Annotated[str, _trunc(200)] = ""
     suggested_weight: float = Field(default=20, ge=0, le=100)
+
+    @field_validator("type", mode="before")
+    @classmethod
+    def _upper(cls, v: Any) -> Any:
+        return v.upper() if isinstance(v, str) else v
 
 
 class DraftAlternative(BaseModel):

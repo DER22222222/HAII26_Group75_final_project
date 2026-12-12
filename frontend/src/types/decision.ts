@@ -1,13 +1,18 @@
-// Mirrors backend/app/schemas/decision.py and backend/app/schemas/ai.py.
+// Mirrors backend/app/schemas/decision.py and backend/app/schemas/ai.py (SSD v1.1).
+import type { EvidenceItem, ResearchJob, ResearchResult, ScoreDraft, SourceDocument } from "./research";
 
-export type CriterionType = "benefit" | "cost";
+export type CriterionType = "BENEFIT" | "COST" | "DESIRABILITY";
 export type Origin = "user" | "ai";
+export type ScoreOrigin = "HUMAN" | "AI" | "HUMAN_EDITED_AI";
+export type EvaluationReviewStatus = "PENDING" | "CONFIRMED" | "REJECTED" | "UNKNOWN";
+export type CalculationMode = "CONFIRMED_ONLY" | "PROVISIONAL";
 
 export interface Criterion {
   id: string;
   name: string;
   description: string;
   criterion_type: CriterionType;
+  score_direction_note: string; // what 10 and 0 mean (SSD 4.8)
   weight: number; // raw weight; normalized at calculation time
   is_active: boolean;
   origin?: Origin; // who proposed it (always confirmed by the user before it is added)
@@ -17,6 +22,7 @@ export interface Alternative {
   id: string;
   name: string;
   description: string;
+  official_url: string | null;
 }
 
 export interface Evaluation {
@@ -25,8 +31,17 @@ export interface Evaluation {
   score: number | null; // null = missing, never treated as 0
   rationale: string;
   source_url: string | null;
-  is_ai_estimate: boolean;
+  evidence_ids: string[];
+  score_origin: ScoreOrigin;
+  review_status: EvaluationReviewStatus; // only CONFIRMED enters the ranking
+  confidence_note: string | null;
+  review_action?: ReviewAction;
+  reviewed_at?: string | null;
+  created_at?: string;
+  updated_at?: string;
 }
+
+export type ReviewAction = "ACCEPT" | "EDIT" | "REJECT" | "NEEDS_CLARIFICATION" | "MARK_UNKNOWN";
 
 export interface DecisionInput {
   title: string;
@@ -42,6 +57,7 @@ export interface CriterionContribution {
   weight_normalized: number;
   score: number | null;
   contribution: number | null;
+  score_origin: ScoreOrigin | null;
 }
 
 export interface RankedAlternative {
@@ -52,15 +68,18 @@ export interface RankedAlternative {
   coverage: number;
   is_complete: boolean;
   missing_criteria: string[];
-  uses_ai_estimates: boolean;
+  uses_ai_scores: boolean;
   breakdown: CriterionContribution[];
 }
 
 export interface CalculationResult {
+  mode: CalculationMode;
+  status: "COMPLETE" | "INCOMPLETE" | "PROVISIONAL";
   ranking: RankedAlternative[];
   weights_normalized: Record<string, number>;
   has_missing_data: boolean;
   is_provisional: boolean;
+  pending_drafts_excluded: number;
   warnings: string[];
 }
 
@@ -115,6 +134,7 @@ export interface DraftCriterion {
   name: string;
   description: string;
   type: CriterionType;
+  score_direction_note: string;
   suggested_weight: number;
 }
 
@@ -173,11 +193,21 @@ export interface StoredExplanation {
 
 export interface Project extends DecisionInput {
   id: string;
+  schema_version: 2;
   created_at: string;
   updated_at: string;
+  user_context: string; // optional, minimized; e.g. research interests (SSD 8.1)
+  calculation_mode: CalculationMode;
   baseline_weights: Record<string, number>;
   chat: ChatMessage[];
   explanation: StoredExplanation | null;
   pending_criteria: DraftCriterion[]; // AI suggestions awaiting the user's decision
+  // Research and evidence (SSD v1.1 section 4)
+  sources: SourceDocument[];
+  evidence: EvidenceItem[];
+  research_results: ResearchResult[];
+  research_jobs: ResearchJob[];
+  score_drafts: ScoreDraft[];
   is_demo?: boolean;
+  server_id?: string; // id in the Docker-local SQLite store, when saved there
 }

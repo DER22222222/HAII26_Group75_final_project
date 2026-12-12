@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { modelKey, toDecisionInput } from "../features/decision/mutations";
 import { now } from "../features/decision/store";
+import { confirmedEvidenceRefs } from "../features/evidence-review/review";
 import { api, ApiError } from "../services/api";
 import type { Project } from "../types/decision";
 import { AINotice } from "./AINotice";
@@ -36,7 +37,7 @@ export function ExplanationPanel({ project, canCalculate, update }: Props) {
     setError(null);
     const key = modelKey(project);
     try {
-      const res = await api.explain(toDecisionInput(project));
+      const res = await api.explain(toDecisionInput(project), project.calculation_mode, confirmedEvidenceRefs(project));
       update((p) => ({ ...p, explanation: { result: res.explanation, meta: res.meta, weights_key: key, created_at: now() } }));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "產生說明失敗");

@@ -34,7 +34,7 @@ export function AssistantPanel({ project, update }: Props) {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.chat(toDecisionInput(project), history);
+      const res = await api.chat(toDecisionInput(project), project.calculation_mode, history);
       const reply: ChatMessage = {
         id: newId(),
         role: "assistant",

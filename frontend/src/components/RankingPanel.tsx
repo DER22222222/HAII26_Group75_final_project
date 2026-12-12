@@ -1,11 +1,16 @@
 import { useState } from "react";
-import type { CalculationResult } from "../types/decision";
+import type { CalculationMode, CalculationResult } from "../types/decision";
 
 interface Props {
   result: CalculationResult | null;
   baseline: CalculationResult | null;
   errorMessage: string | null;
+  mode: CalculationMode;
+  onModeChange: (mode: CalculationMode) => void;
+  pendingScoreDrafts?: number; // research drafts awaiting review (never part of the calculation)
 }
+
+const ORIGIN_LABEL = { HUMAN: "你", AI: "AI·已確認", HUMAN_EDITED_AI: "AI·你修改" } as const;
 
 const fmt = (x: number | null) => (x === null ? "—" : x.toFixed(2));
 
@@ -21,7 +26,8 @@ function Movement({ id, rank, baseline }: { id: string; rank: number | null; bas
   );
 }
 
-export function RankingPanel({ result, baseline, errorMessage }: Props) {
+export function RankingPanel({ result, baseline, errorMessage, mode, onModeChange, pendingScoreDrafts = 0 }: Props) {
+  const pendingTotal = (result?.pending_drafts_excluded ?? 0) + pendingScoreDrafts;
   const [open, setOpen] = useState<string | null>(null);
 
   return (
@@ -30,8 +36,24 @@ export function RankingPanel({ result, baseline, errorMessage }: Props) {
         <h2 id="ranking-title" className="section-title">
           目前排名
         </h2>
-        {result?.is_provisional && <span className="badge bg-amber-100 text-amber-900">⚠ 暫定</span>}
+        {result?.status === "PROVISIONAL" && <span className="badge bg-amber-100 text-amber-900">⚠ 暫定</span>}
+        {result?.status === "INCOMPLETE" && <span className="badge bg-amber-100 text-amber-900">部分方案未排名</span>}
+        {result?.status === "COMPLETE" && <span className="badge bg-emerald-50 text-emerald-800">已確認資料</span>}
       </div>
+      <fieldset className="flex rounded-lg bg-slate-100 p-1 text-xs" aria-label="計算模式">
+        {(
+          [
+            ["CONFIRMED_ONLY", "只用已確認評分", "評分不完整的方案不排名"],
+            ["PROVISIONAL", "暫定計算", "缺漏不計入，以其餘權重重新正規化"],
+          ] as const
+        ).map(([value, label, hint]) => (
+          <label key={value} className={`flex-1 cursor-pointer rounded-md px-2 py-1 text-center ${mode === value ? "bg-white font-semibold shadow-sm" : "text-slate-600"}`} title={hint}>
+            <input type="radio" name="calc-mode" className="sr-only" checked={mode === value} onChange={() => onModeChange(value)} />
+            {label}
+          </label>
+        ))}
+      </fieldset>
+      {pendingTotal > 0 && <p className="text-xs text-violet-800">有 {pendingTotal} 個 AI 評分草稿待審核，未計入排名。</p>}
       {errorMessage && (
         <p className="rounded-md bg-red-50 p-2 text-sm text-red-800" role="alert">
           {errorMessage}
@@ -63,7 +85,8 @@ export function RankingPanel({ result, baseline, errorMessage }: Props) {
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-2 pl-10 text-xs text-slate-600">
                 {!r.is_complete && <span className="badge bg-amber-50 text-amber-900">評分完整度 {(r.coverage * 100).toFixed(0)}%</span>}
-                {r.uses_ai_estimates && <span className="badge bg-violet-50 text-violet-800">含 AI 估計</span>}
+                {r.rank === null && <span className="badge bg-slate-100 text-slate-700">未排名</span>}
+                {r.uses_ai_scores && <span className="badge bg-violet-50 text-violet-800">含已確認的 AI 評分</span>}
                 <button
                   type="button"
                   className="text-indigo-700 underline-offset-2 hover:underline"
@@ -81,6 +104,7 @@ export function RankingPanel({ result, baseline, errorMessage }: Props) {
                       <th className="text-left font-medium">準則</th>
                       <th className="text-right font-medium">權重</th>
                       <th className="text-right font-medium">評分</th>
+                      <th className="text-right font-medium">來源</th>
                       <th className="text-right font-medium">貢獻</th>
                     </tr>
                   </thead>
@@ -90,13 +114,14 @@ export function RankingPanel({ result, baseline, errorMessage }: Props) {
                         <td>{b.criterion_name}</td>
                         <td className="text-right tabular-nums">{(b.weight_normalized * 100).toFixed(1)}%</td>
                         <td className="text-right tabular-nums">{b.score ?? "缺"}</td>
+                        <td className="text-right text-slate-500">{b.score_origin ? ORIGIN_LABEL[b.score_origin] : "—"}</td>
                         <td className="text-right tabular-nums">{b.contribution === null ? "不計入" : b.contribution.toFixed(2)}</td>
                       </tr>
                     ))}
                   </tbody>
                   <tfoot>
                     <tr className="border-t border-slate-300 font-semibold">
-                      <td colSpan={3}>總分{!r.is_complete && "（÷ 已評分權重 " + (r.coverage * 100).toFixed(0) + "%）"}</td>
+                      <td colSpan={4}>總分{!r.is_complete && "（÷ 已評分權重 " + (r.coverage * 100).toFixed(0) + "%）"}</td>
                       <td className="text-right tabular-nums">{fmt(r.score)}</td>
                     </tr>
                   </tfoot>
@@ -109,8 +134,9 @@ export function RankingPanel({ result, baseline, errorMessage }: Props) {
       <details className="text-xs text-slate-600">
         <summary className="cursor-pointer text-indigo-700">計算方式</summary>
         <p className="mt-1">
-          加權總和模型（WSM）：分數 = Σ（計算權重 × 評分）。評分為 0–10，越高越好；成本型準則請填「可接受程度」。
-          缺漏的評分不會被當成 0，而是不計入並以已評分的權重重新正規化，排名會標示為「暫定」。同分時依名稱排序。
+          加權總和模型（WSM）：分數 = Σ（計算權重 × 評分）。評分為 0–10，越高越符合偏好；成本型準則請填「可接受程度」。
+          只有你確認過的評分會計入；待審核的 AI 草稿、拒絕或標為未知的值都不計入。缺漏不會被當成 0：「只用已確認評分」模式下不完整的方案不排名；
+          「暫定計算」模式則以已評分的權重重新正規化，並標示為暫定。同分時依名稱排序。
         </p>
       </details>
     </section>

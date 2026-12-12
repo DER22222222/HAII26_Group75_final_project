@@ -1,45 +1,73 @@
 """Request/response models for the deterministic decision engine.
 
-The backend is stateless: every request carries the project data it needs.
-Persistence lives in the browser (see docs/ARCHITECTURE.md for the rationale).
+The hosted API is stateless: every request carries the project data it
+needs. Persistence lives in the browser (or in SQLite in Docker local mode).
+See docs/ARCHITECTURE.md.
 """
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
 MAX_CRITERIA = 20
 MAX_ALTERNATIVES = 20
 
+CriterionType = Literal["BENEFIT", "COST", "DESIRABILITY"]
+ScoreOrigin = Literal["HUMAN", "AI", "HUMAN_EDITED_AI"]
+EvaluationReviewStatus = Literal["PENDING", "CONFIRMED", "REJECTED", "UNKNOWN"]
+CalculationMode = Literal["CONFIRMED_ONLY", "PROVISIONAL"]
+
 
 class Criterion(BaseModel):
     id: str = Field(min_length=1, max_length=64)
     name: str = Field(min_length=1, max_length=80)
     description: str = Field(default="", max_length=500)
-    # Cost criteria are entered by the user as a 0-10 *desirability* score
-    # (10 = most desirable, e.g. cheapest). The engine never inverts them,
-    # so there is no hidden normalization (SSD 4.3).
-    criterion_type: Literal["benefit", "cost"] = "benefit"
+    # Every rating is a 0-10 desirability score where higher is better
+    # (SSD v1.1 5.3). The type only documents what the raw quantity is;
+    # the engine never inverts scores, so there is no hidden normalization.
+    criterion_type: CriterionType = "BENEFIT"
+    score_direction_note: str = Field(default="", max_length=200)
     weight: float = Field(default=0, ge=0, le=1000)
     is_active: bool = True
+
+    @model_validator(mode="before")
+    @classmethod
+    def _legacy_type(cls, data: Any) -> Any:
+        # v1.0 used lowercase "benefit" / "cost".
+        if isinstance(data, dict) and isinstance(data.get("criterion_type"), str):
+            data = {**data, "criterion_type": data["criterion_type"].upper()}
+        return data
 
 
 class Alternative(BaseModel):
     id: str = Field(min_length=1, max_length=64)
     name: str = Field(min_length=1, max_length=80)
     description: str = Field(default="", max_length=500)
+    official_url: str | None = Field(default=None, max_length=500)
 
 
 class Evaluation(BaseModel):
     alternative_id: str = Field(min_length=1, max_length=64)
     criterion_id: str = Field(min_length=1, max_length=64)
-    # None means "missing" and is never silently replaced with 0 (SSD 4.4).
+    # None means "missing" and is never silently replaced with 0 (SSD 5.4).
     score: float | None = Field(default=None, ge=0, le=10)
     rationale: str = Field(default="", max_length=1000)
     source_url: str | None = Field(default=None, max_length=500)
-    is_ai_estimate: bool = False
+    evidence_ids: list[str] = Field(default_factory=list, max_length=50)
+    score_origin: ScoreOrigin = "HUMAN"
+    # Only CONFIRMED scores enter the ranking (SSD v1.1 FR-19).
+    review_status: EvaluationReviewStatus = "CONFIRMED"
+    confidence_note: str | None = Field(default=None, max_length=500)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _legacy_ai_flag(cls, data: Any) -> Any:
+        # v1.0 used is_ai_estimate=True for unconfirmed AI values.
+        if isinstance(data, dict) and data.get("is_ai_estimate") and "review_status" not in data:
+            data = {**data, "score_origin": "AI", "review_status": "PENDING"}
+        return data
 
 
 class DecisionInput(BaseModel):
@@ -76,6 +104,7 @@ class DecisionInput(BaseModel):
 class CalculateRequest(DecisionInput):
     # Optional raw weight overrides keyed by criterion id (non-negative).
     weights: dict[str, float] | None = None
+    mode: CalculationMode = "CONFIRMED_ONLY"
 
     @model_validator(mode="after")
     def _check_weights(self) -> "CalculateRequest":
@@ -89,12 +118,17 @@ class CalculateRequest(DecisionInput):
         return self
 
 
+class SensitivityRequest(DecisionInput):
+    mode: CalculationMode = "CONFIRMED_ONLY"
+
+
 class CriterionContribution(BaseModel):
     criterion_id: str
     criterion_name: str
     weight_normalized: float
     score: float | None
     contribution: float | None
+    score_origin: ScoreOrigin | None = None
 
 
 class RankedAlternative(BaseModel):
@@ -102,18 +136,24 @@ class RankedAlternative(BaseModel):
     name: str
     score: float | None
     rank: int | None
-    coverage: float = Field(description="Share of normalized weight that has a score (0-1)")
+    coverage: float = Field(description="Share of normalized weight that has a confirmed score (0-1)")
     is_complete: bool
     missing_criteria: list[str]
-    uses_ai_estimates: bool
+    uses_ai_scores: bool = Field(description="At least one confirmed score originated from an AI draft")
     breakdown: list[CriterionContribution]
 
 
 class CalculationResult(BaseModel):
+    mode: CalculationMode
+    # COMPLETE: every alternative has every active score.
+    # INCOMPLETE (CONFIRMED_ONLY): incomplete alternatives are left unranked.
+    # PROVISIONAL: incomplete alternatives ranked over the criteria they have.
+    status: Literal["COMPLETE", "INCOMPLETE", "PROVISIONAL"]
     ranking: list[RankedAlternative]
     weights_normalized: dict[str, float]
     has_missing_data: bool
     is_provisional: bool
+    pending_drafts_excluded: int = Field(description="Evaluations sent with a non-CONFIRMED status, ignored")
     warnings: list[str]
 
 

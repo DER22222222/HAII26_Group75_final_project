@@ -13,7 +13,7 @@ from app.schemas.ai import (
     ProjectRequest,
     SuggestCriteriaResponse,
 )
-from app.schemas.decision import CalculateRequest, CalculationResult, DecisionInput, SensitivityResult
+from app.schemas.decision import CalculateRequest, CalculationResult, SensitivityRequest, SensitivityResult
 from app.services.ai.service import AIService
 from app.services.decision import calculate, sensitivity
 
@@ -38,12 +38,12 @@ def ai_status(ai: AIService = Depends(get_ai)) -> AIStatus:
 
 @router.post("/calculate", response_model=CalculationResult, tags=["decision"])
 def calculate_ranking(body: CalculateRequest) -> CalculationResult:
-    return calculate(body, overrides=body.weights)
+    return calculate(body, overrides=body.weights, mode=body.mode)
 
 
 @router.post("/sensitivity", response_model=SensitivityResult, tags=["decision"])
-def run_sensitivity(body: DecisionInput) -> SensitivityResult:
-    return sensitivity(body)
+def run_sensitivity(body: SensitivityRequest) -> SensitivityResult:
+    return sensitivity(body, mode=body.mode)
 
 
 @router.post("/ai/parse", response_model=ParseResponse, tags=["ai"])
@@ -60,11 +60,11 @@ async def ai_suggest_criteria(body: ProjectRequest, ai: AIService = Depends(get_
 
 @router.post("/ai/explain", response_model=ExplainResponse, tags=["ai"])
 async def ai_explain(body: ProjectRequest, ai: AIService = Depends(get_ai)) -> ExplainResponse:
-    explanation, calc, sens, meta = await ai.explain(body.project, body.language)
+    explanation, calc, sens, meta = await ai.explain(body.project, body.language, body.mode, body.evidence)
     return ExplainResponse(explanation=explanation, calculation=calc, sensitivity=sens, meta=meta)
 
 
 @router.post("/ai/chat", response_model=ChatResponse, tags=["ai"])
 async def ai_chat(body: ChatRequest, ai: AIService = Depends(get_ai)) -> ChatResponse:
-    result, meta = await ai.chat(body.project, body.messages, body.language)
+    result, meta = await ai.chat(body.project, body.messages, body.language, body.mode)
     return ChatResponse(result=result, meta=meta)

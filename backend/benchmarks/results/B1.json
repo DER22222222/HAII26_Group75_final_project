@@ -1,0 +1,40 @@
+{
+  "id": "B1",
+  "title": "決策引擎正確性與前後端一致性",
+  "passed": true,
+  "metrics": {
+    "cases": 300,
+    "score_checks": 2408,
+    "score_mismatches": 0,
+    "max_abs_score_error": 1.776e-15,
+    "rank_or_order_mismatches": 0,
+    "status_mismatches": 0,
+    "criteria_checked_for_reversal": 1383,
+    "criteria_with_exact_reversal": 424,
+    "reversal_exact_match_rate": 1.0,
+    "reversals_missed": 0,
+    "reversals_wrong_threshold": 0,
+    "reversals_wrong_leaders": 0,
+    "reversals_spurious": 0,
+    "max_threshold_error": 5e-07,
+    "calculate_ms_median": 0.113,
+    "sensitivity_ms_p95": 157.5,
+    "parity_cases_exported": 80
+  },
+  "thresholds": {
+    "score_mismatches": "= 0",
+    "rank_or_order_mismatches": "= 0",
+    "status_mismatches": "= 0",
+    "reversals_spurious": "= 0",
+    "reversals_wrong_leaders": "= 0",
+    "reversal_exact_match_rate": ">= 0.97"
+  },
+  "notes": [
+    "Reference: exact Fraction arithmetic; reversal reference: exact intersections of per-alternative score lines.",
+    "Timings are reported, not gated: they depend on the machine (interactive target: sensitivity < 200 ms).",
+    "A missed reversal means two leader changes fell inside one 1% grid cell, so the 101-point grid never saw a different leader."
+  ],
+  "details": [],
+  "mode": "offline",
+  "ran_at": "2026-12-11T18:42:11+00:00"
+}

@@ -1,7 +1,7 @@
 name: Build and publish backend image
 
 # GHCR is free for public packages. The image contains no secrets:
-# LLM_API_KEY is supplied at runtime.
+# GEMINI_API_KEY is supplied at runtime (never baked into the image).
 
 on:
   push:

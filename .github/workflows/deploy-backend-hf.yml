@@ -3,7 +3,7 @@ name: Deploy backend to Hugging Face Spaces
 # Free Docker hosting. Needs, in GitHub repo settings:
 #   secret   HF_TOKEN  - Hugging Face access token with write access
 #   variable HF_SPACE  - e.g. your-hf-username/decisio-api
-# The LLM key is NOT stored here: set LLM_API_KEY as a secret in the Space settings.
+# The LLM key is NOT stored here: set GEMINI_API_KEY as a secret in the Space settings.
 
 on:
   push:

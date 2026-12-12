@@ -18,6 +18,7 @@ interface DraftRow {
   description: string;
   type: CriterionType;
   weight: number;
+  note: string;
   fromAI: boolean;
 }
 
@@ -28,7 +29,7 @@ interface AltRow {
   fromAI: boolean;
 }
 
-const blankCriterion = (): DraftRow => ({ key: newId(), include: true, name: "", description: "", type: "benefit", weight: 20, fromAI: false });
+const blankCriterion = (): DraftRow => ({ key: newId(), include: true, name: "", description: "", type: "BENEFIT", weight: 20, note: "", fromAI: false });
 
 export function SetupPage() {
   const navigate = useNavigate();
@@ -48,7 +49,7 @@ export function SetupPage() {
     setTitle(d.title);
     setProblem(d.problem_statement);
     setCriteria(
-      d.criteria.map((c) => ({ key: newId(), include: true, name: c.name, description: c.description, type: c.type, weight: Math.round(c.suggested_weight), fromAI: true })),
+      d.criteria.map((c) => ({ key: newId(), include: true, name: c.name, description: c.description, type: c.type, weight: Math.round(c.suggested_weight), note: c.score_direction_note ?? "", fromAI: true })),
     );
     setAlternatives(d.alternatives.map((a) => ({ key: newId(), include: true, name: a.name, fromAI: true })));
     setAnswers({});
@@ -102,11 +103,12 @@ export function SetupPage() {
         name: c.name.trim(),
         description: c.description.trim(),
         criterion_type: c.type,
+        score_direction_note: c.note.trim(),
         weight: Math.max(0, Math.min(100, c.weight)),
         is_active: true,
         origin: c.fromAI ? "ai" : "user",
       })),
-      alternatives: chosenAlternatives.map((a) => ({ id: newId(), name: a.name.trim(), description: "" })),
+      alternatives: chosenAlternatives.map((a) => ({ id: newId(), name: a.name.trim(), description: "", official_url: null })),
       evaluations: [],
     };
     navigate(`/p/${createProject(input).id}`);
@@ -182,10 +184,10 @@ export function SetupPage() {
           <fieldset className="space-y-2">
             <legend className="font-semibold">評估準則</legend>
             <p className="text-xs text-slate-500">
-              「成本型」準則（如價格、距離）一樣用 0–10 評分，但請填「可接受程度」：10 = 最理想（最便宜／最近）。
+              所有準則都用 0–10、越高越符合偏好。「成本型」準則（如學費、距離）請填「可接受程度」：10 = 負擔最低。請在「分數方向」寫下 10 與 0 各代表什麼。
             </p>
             {criteria.map((c) => (
-              <div key={c.key} className={`grid gap-2 rounded-lg border p-2 sm:grid-cols-[auto_1fr_2fr_auto_auto] sm:items-center ${c.include ? "border-slate-200" : "border-dashed border-slate-300 opacity-60"}`}>
+              <div key={c.key} className={`grid gap-2 rounded-lg border p-2 sm:grid-cols-[auto_1fr_2fr_2fr_auto_auto] sm:items-center ${c.include ? "border-slate-200" : "border-dashed border-slate-300 opacity-60"}`}>
                 <label className="flex items-center gap-1 text-xs">
                   <input type="checkbox" checked={c.include} onChange={(e) => patchCriterion(c.key, { include: e.target.checked })} />
                   保留
@@ -195,9 +197,11 @@ export function SetupPage() {
                   {c.fromAI && <span className="badge shrink-0 bg-violet-50 text-violet-800 ring-1 ring-violet-200">AI 建議</span>}
                 </div>
                 <input aria-label="準則說明" className="input" value={c.description} maxLength={500} placeholder="說明（為什麼重要）" onChange={(e) => patchCriterion(c.key, { description: e.target.value })} />
+                <input aria-label="分數方向" className="input" value={c.note} maxLength={300} placeholder="10 = …；0 = …" onChange={(e) => patchCriterion(c.key, { note: e.target.value })} />
                 <select aria-label="準則類型" className="input w-auto" value={c.type} onChange={(e) => patchCriterion(c.key, { type: e.target.value as CriterionType })}>
-                  <option value="benefit">效益型（越高越好）</option>
-                  <option value="cost">成本型（以可接受程度評分）</option>
+                  <option value="BENEFIT">效益型</option>
+                  <option value="COST">成本型（填可接受度）</option>
+                  <option value="DESIRABILITY">可接受度型</option>
                 </select>
                 <label className="flex items-center gap-1 text-xs">
                   權重

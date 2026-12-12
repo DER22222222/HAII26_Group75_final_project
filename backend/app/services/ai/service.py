@@ -16,11 +16,12 @@ from app.schemas.ai import (
     AIMeta,
     ChatMessage,
     ChatResult,
+    EvidenceRef,
     ExplainResult,
     ParseResult,
     SuggestCriteriaResult,
 )
-from app.schemas.decision import CalculationResult, DecisionInput, SensitivityResult
+from app.schemas.decision import CalculationMode, CalculationResult, DecisionInput, SensitivityResult
 from app.services.ai import offline, prompts
 from app.services.ai.providers import AIProvider, AIProviderError, build_provider
 from app.services.decision import DecisionError, calculate, sensitivity
@@ -39,13 +40,15 @@ FALLBACK_NOTICES = {
 OFFLINE_NOTICE = "後端未設定 LLM API 金鑰，目前使用離線規則式助理。"
 
 
-def safe_calculate(project: DecisionInput) -> tuple[CalculationResult | None, SensitivityResult | None]:
+def safe_calculate(
+    project: DecisionInput, mode: CalculationMode = "CONFIRMED_ONLY"
+) -> tuple[CalculationResult | None, SensitivityResult | None]:
     try:
-        calc = calculate(project)
+        calc = calculate(project, mode=mode)
     except DecisionError:
         return None, None
     try:
-        sens = sensitivity(project)
+        sens = sensitivity(project, mode=mode)
     except DecisionError:
         sens = None
     return calc, sens
@@ -110,20 +113,26 @@ class AIService:
         )
 
     async def explain(
-        self, project: DecisionInput, language: str
+        self,
+        project: DecisionInput,
+        language: str,
+        mode: CalculationMode = "CONFIRMED_ONLY",
+        evidence: list[EvidenceRef] | None = None,
     ) -> tuple[ExplainResult, CalculationResult | None, SensitivityResult | None, AIMeta]:
-        calc, sens = safe_calculate(project)
+        calc, sens = safe_calculate(project, mode)
         facts = prompts.calculated_facts(calc, sens, project)
         result, meta = await self._run(
             language,
-            prompts.explain_prompt(project, facts),
+            prompts.explain_prompt(project, facts, prompts.evidence_facts(evidence or [], project)),
             ExplainResult,
             lambda: offline.explain(project, calc, sens),
         )
         return result, calc, sens, meta
 
-    async def chat(self, project: DecisionInput, messages: list[ChatMessage], language: str) -> tuple[ChatResult, AIMeta]:
-        calc, sens = safe_calculate(project)
+    async def chat(
+        self, project: DecisionInput, messages: list[ChatMessage], language: str, mode: CalculationMode = "CONFIRMED_ONLY"
+    ) -> tuple[ChatResult, AIMeta]:
+        calc, sens = safe_calculate(project, mode)
         facts = prompts.calculated_facts(calc, sens, project)
         valid_ids = {c.id for c in project.criteria if c.is_active}
 

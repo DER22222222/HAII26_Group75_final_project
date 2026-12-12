@@ -1,4 +1,4 @@
-name: CI
+name: Tests
 
 on:
   push:
@@ -25,6 +25,9 @@ jobs:
       - name: Test decision engine and API
         working-directory: backend
         run: pytest -q
+      - name: Benchmark B1 (decision engine vs exact reference)
+        working-directory: backend
+        run: python -m benchmarks.b1_engine
 
   frontend:
     runs-on: ubuntu-latest
@@ -53,7 +56,7 @@ jobs:
       - name: Look for committed keys
         run: |
           if grep -rEn --exclude-dir=.git --exclude-dir=node_modules \
-            -e 'AIza[0-9A-Za-z_-]{35}' -e 'gsk_[0-9A-Za-z]{20,}' -e 'sk-[0-9A-Za-z]{20,}' -e 'hf_[0-9A-Za-z]{30,}' . ; then
+            -e 'AIza[0-9A-Za-z_-]{35}' -e 'gsk_[0-9A-Za-z]{20,}' -e 'sk-[0-9A-Za-z]{20,}' -e 'hf_[0-9A-Za-z]{30,}' -e 'tvly-[0-9A-Za-z_-]{20,}' -e 'AQ\.[0-9A-Za-z_-]{40,}' . ; then
             echo "::error::Possible API key committed"; exit 1
           fi
           if grep -rEn 'VITE_[A-Z_]*(KEY|TOKEN|SECRET)' frontend/src frontend/.env.example .github; then

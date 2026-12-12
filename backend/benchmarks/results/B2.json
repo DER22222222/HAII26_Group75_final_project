@@ -1,0 +1,40 @@
+{
+  "id": "B2",
+  "title": "人工審核關卡不變式",
+  "mode": "offline",
+  "passed": true,
+  "metrics": {
+    "sessions": 500,
+    "steps": 20000,
+    "total_violations": 0,
+    "I1_pending_draft_reached_ranking": 0,
+    "I2_research_changed_an_evaluation": 0,
+    "I3_ranking_changed_without_human_score_action": 0,
+    "I4_ai_score_without_reviewed_draft": 0,
+    "I5_reviewed_evidence_lost_or_altered": 0,
+    "I6_evidence_cites_unknown_source": 0,
+    "I7_rejected_or_unclear_draft_changed_scores": 0,
+    "actions": {
+      "user_set_score": 3911,
+      "research_merge": 5898,
+      "draft_EDIT": 901,
+      "evidence_EDIT": 960,
+      "user_mark_unknown": 1995,
+      "draft_MARK_UNKNOWN": 882,
+      "draft_ACCEPT": 860,
+      "draft_REJECT": 872,
+      "evidence_ACCEPT": 961,
+      "evidence_REJECT": 1009,
+      "evidence_NEEDS_CLARIFICATION": 902,
+      "draft_NEEDS_CLARIFICATION": 849
+    }
+  },
+  "thresholds": {
+    "total_violations": "= 0"
+  },
+  "notes": [
+    "Property-based: seeded random sessions over the real review.ts / mutations.ts / engine.ts code."
+  ],
+  "details": [],
+  "ran_at": "2026-12-11T18:42:18.255Z"
+}

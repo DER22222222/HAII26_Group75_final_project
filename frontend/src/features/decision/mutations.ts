@@ -1,6 +1,6 @@
 /** Pure project updates. Every AI-originated change passes through one of these only after the user confirms it. */
 import type { Criterion, DecisionInput, DraftCriterion, Evaluation, Project } from "../../types/decision";
-import { newId } from "./store";
+import { newId, now } from "./store";
 
 const key = (e: { alternative_id: string; criterion_id: string }) => `${e.alternative_id}:${e.criterion_id}`;
 
@@ -16,16 +16,31 @@ export function upsertEvaluation(p: Project, altId: string, critId: string, patc
     score: null,
     rationale: "",
     source_url: null,
-    is_ai_estimate: false,
+    evidence_ids: [],
+    score_origin: "HUMAN",
+    review_status: "CONFIRMED",
+    confidence_note: null,
+    created_at: now(),
   };
-  const updated = { ...base, ...patch };
+  const updated = { ...base, ...patch, updated_at: now() };
   const others = p.evaluations.filter((e) => key(e) !== key(updated));
   return { ...p, evaluations: [...others, updated] };
 }
 
 export function setScore(p: Project, altId: string, critId: string, score: number | null): Project {
-  // A user-entered score is user-confirmed, so it is no longer an AI estimate.
-  return upsertEvaluation(p, altId, critId, { score, is_ai_estimate: false });
+  // A directly entered score is HUMAN and confirmed (SSD v1.1 4.9).
+  return upsertEvaluation(p, altId, critId, {
+    score,
+    score_origin: "HUMAN",
+    review_status: "CONFIRMED",
+    review_action: undefined,
+    reviewed_at: now(),
+  });
+}
+
+/** Explicitly leave a value unknown: stays null and out of the ranking. */
+export function markUnknown(p: Project, altId: string, critId: string): Project {
+  return upsertEvaluation(p, altId, critId, { score: null, review_status: "UNKNOWN", review_action: "MARK_UNKNOWN", reviewed_at: now() });
 }
 
 export function addCriterion(p: Project, draft: DraftCriterion, origin: "user" | "ai" = "user"): Project {
@@ -34,6 +49,7 @@ export function addCriterion(p: Project, draft: DraftCriterion, origin: "user" |
     name: draft.name,
     description: draft.description,
     criterion_type: draft.type,
+    score_direction_note: draft.score_direction_note ?? "",
     weight: draft.suggested_weight,
     is_active: true,
     origin,
@@ -52,15 +68,22 @@ export function removeCriterion(p: Project, id: string): Project {
     ...p,
     criteria: p.criteria.filter((c) => c.id !== id),
     evaluations: p.evaluations.filter((e) => e.criterion_id !== id),
+    evidence: p.evidence.filter((e) => e.criterion_id !== id),
+    research_results: p.research_results.filter((r) => r.criterion_id !== id),
+    score_drafts: p.score_drafts.filter((d) => d.criterion_id !== id),
     baseline_weights: baseline,
   };
 }
 
 export function addAlternative(p: Project, name: string, description = ""): Project {
-  return { ...p, alternatives: [...p.alternatives, { id: newId(), name, description }] };
+  return { ...p, alternatives: [...p.alternatives, { id: newId(), name, description, official_url: null }] };
 }
 
-export function updateAlternative(p: Project, id: string, patch: { name?: string; description?: string }): Project {
+export function updateAlternative(
+  p: Project,
+  id: string,
+  patch: { name?: string; description?: string; official_url?: string | null },
+): Project {
   return { ...p, alternatives: p.alternatives.map((a) => (a.id === id ? { ...a, ...patch } : a)) };
 }
 
@@ -69,6 +92,9 @@ export function removeAlternative(p: Project, id: string): Project {
     ...p,
     alternatives: p.alternatives.filter((a) => a.id !== id),
     evaluations: p.evaluations.filter((e) => e.alternative_id !== id),
+    evidence: p.evidence.filter((e) => e.alternative_id !== id),
+    research_results: p.research_results.filter((r) => r.alternative_id !== id),
+    score_drafts: p.score_drafts.filter((d) => d.alternative_id !== id),
   };
 }
 
@@ -90,10 +116,13 @@ export function baselineInput(p: Project): DecisionInput {
 }
 
 /** Fingerprint of everything that affects the ranking, to detect stale AI explanations. */
-export function modelKey(p: DecisionInput): string {
+export function modelKey(p: DecisionInput & Partial<Pick<Project, "calculation_mode" | "evidence">>): string {
   const crit = p.criteria.map((c) => [c.id, c.is_active ? c.weight : -1]);
-  const scores = [...p.evaluations].sort((a, b) => key(a).localeCompare(key(b))).map((e) => [key(e), e.score]);
-  return JSON.stringify([crit, scores, p.alternatives.map((a) => a.id)]);
+  const scores = [...p.evaluations]
+    .sort((a, b) => key(a).localeCompare(key(b)))
+    .map((e) => [key(e), e.review_status === "CONFIRMED" ? e.score : null]);
+  const confirmedEvidence = (p.evidence ?? []).filter((e) => e.review_status === "CONFIRMED").length;
+  return JSON.stringify([crit, scores, p.alternatives.map((a) => a.id), p.calculation_mode ?? null, confirmedEvidence]);
 }
 
 /** Only the fields the API needs: strips chat history and UI state (SSD 5.3, NFR-04). */
@@ -101,15 +130,28 @@ export function toDecisionInput(p: DecisionInput): DecisionInput {
   return {
     title: p.title,
     problem_statement: p.problem_statement,
-    criteria: p.criteria.map(({ id, name, description, criterion_type, weight, is_active }) => ({
+    criteria: p.criteria.map(({ id, name, description, criterion_type, score_direction_note, weight, is_active }) => ({
       id,
       name,
       description,
       criterion_type,
+      score_direction_note,
       weight,
       is_active,
     })),
-    alternatives: p.alternatives.map(({ id, name, description }) => ({ id, name, description })),
-    evaluations: p.evaluations,
+    alternatives: p.alternatives.map(({ id, name, description, official_url }) => ({ id, name, description, official_url })),
+    evaluations: p.evaluations.map(
+      ({ alternative_id, criterion_id, score, rationale, source_url, evidence_ids, score_origin, review_status, confidence_note }) => ({
+        alternative_id,
+        criterion_id,
+        score,
+        rationale,
+        source_url,
+        evidence_ids,
+        score_origin,
+        review_status,
+        confidence_note,
+      }),
+    ),
   };
 }

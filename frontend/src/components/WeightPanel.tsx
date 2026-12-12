@@ -30,7 +30,7 @@ export function WeightPanel({ project, result, update }: Props) {
               <div className="flex items-baseline justify-between gap-2 text-sm">
                 <label htmlFor={`w-${c.id}`} className="font-medium">
                   {c.name}
-                  {c.criterion_type === "cost" && <span className="ml-1 text-xs text-slate-500">（成本型）</span>}
+                  {c.criterion_type !== "BENEFIT" && <span className="ml-1 text-xs text-slate-500">（可接受度）</span>}
                 </label>
                 <span className="text-xs text-slate-600" title="實際用於計算的正規化權重（總和 100%）">
                   計算權重 <strong className="text-slate-900">{pct(result?.weights_normalized[c.id])}</strong>

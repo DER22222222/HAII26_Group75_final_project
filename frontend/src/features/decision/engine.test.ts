@@ -8,7 +8,15 @@ import { DEMO_PROJECT } from "./demo";
 const fixture = JSON.parse(readFileSync(resolve(__dirname, "../../../../shared/fixtures/demo_project.json"), "utf-8"));
 const project: DecisionInput = {
   ...fixture.project,
-  evaluations: fixture.project.evaluations.map((e: object) => ({ rationale: "", source_url: null, is_ai_estimate: false, ...e })),
+  evaluations: fixture.project.evaluations.map((e: object) => ({
+    rationale: "",
+    source_url: null,
+    evidence_ids: [],
+    score_origin: "HUMAN",
+    review_status: "CONFIRMED",
+    confidence_note: null,
+    ...e,
+  })),
 };
 const expected = fixture.expected;
 
@@ -30,15 +38,40 @@ describe("decision engine (shared fixture)", () => {
     expect(() => calculate(project, zero)).toThrow(DecisionError);
   });
 
-  it("does not treat missing scores as zero", () => {
-    const data = {
-      ...project,
-      evaluations: project.evaluations.filter((e) => !(e.alternative_id === "program-a" && e.criterion_id === "living_cost")),
-    };
-    const a = calculate(data).ranking.find((r) => r.alternative_id === "program-a")!;
+  const withoutALivingCost = () => ({
+    ...project,
+    evaluations: project.evaluations.filter((e) => !(e.alternative_id === "program-a" && e.criterion_id === "living_cost")),
+  });
+
+  it("leaves incomplete alternatives unranked in confirmed-only mode", () => {
+    const r = calculate(withoutALivingCost());
+    expect(r.status).toBe("INCOMPLETE");
+    const a = r.ranking.find((x) => x.alternative_id === "program-a")!;
+    expect(a.score).toBeNull();
+    expect(a.rank).toBeNull();
+    expect(r.ranking.filter((x) => x.rank).map((x) => x.alternative_id)).toEqual(["program-b", "program-c"]);
+  });
+
+  it("does not treat missing scores as zero (provisional mode)", () => {
+    const r = calculate(withoutALivingCost(), undefined, "PROVISIONAL");
+    expect(r.status).toBe("PROVISIONAL");
+    const a = r.ranking.find((x) => x.alternative_id === "program-a")!;
     expect(a.score).toBeCloseTo((0.35 * 9 + 0.3 * 6 + 0.2 * 7) / 0.85, 9);
     expect(a.coverage).toBeCloseTo(0.85, 9);
     expect(a.is_complete).toBe(false);
+  });
+
+  it.each(["PENDING", "REJECTED", "UNKNOWN"] as const)("ignores %s AI drafts in the ranking", (status) => {
+    const data = {
+      ...project,
+      evaluations: project.evaluations.map((e) =>
+        e.alternative_id === "program-a" ? { ...e, score: 10, score_origin: "AI" as const, review_status: status } : e,
+      ),
+    };
+    const r = calculate(data, undefined, "PROVISIONAL");
+    expect(r.ranking[0].alternative_id).toBe("program-b");
+    expect(r.ranking.find((x) => x.alternative_id === "program-a")!.score).toBeNull();
+    expect(r.pending_drafts_excluded).toBe(status === "PENDING" ? 4 : 0);
   });
 
   it("breaks ties deterministically", () => {

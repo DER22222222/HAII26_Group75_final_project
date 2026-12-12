@@ -1,0 +1,275 @@
+{
+  "id": "B3",
+  "title": "證據來源可追溯性（真實搜尋）",
+  "passed": true,
+  "metrics": {
+    "alternatives": 4,
+    "criteria_researched": 12,
+    "tavily_credits_used": 12,
+    "jobs_completed": 4,
+    "evidence_items": 10,
+    "evidence_without_source": 0,
+    "cited_urls_not_in_search_results": 0,
+    "fabricated_publish_dates": 0,
+    "numbers_in_claims": 0,
+    "unsupported_number_rate": null,
+    "judge_supported_rate": 0.8,
+    "judge_supported_or_partial_rate": 1.0,
+    "judge_unsupported": 0,
+    "cited_urls_reachable_rate": 1.0,
+    "evidence_only_from_other_school": 0,
+    "evidence_with_official_source_rate": 0.7,
+    "status_counts": {
+      "FOUND": 6,
+      "INSUFFICIENT": 6,
+      "NOT_FOUND": 0,
+      "CONFLICT": 0,
+      "ERROR": 0
+    },
+    "job_latency_s_median": 5.5,
+    "job_latency_s_max": 26.6
+  },
+  "thresholds": {
+    "evidence_without_source": "= 0",
+    "cited_urls_not_in_search_results": "= 0",
+    "fabricated_publish_dates": "= 0",
+    "unsupported_number_rate": "<= 0.10",
+    "judge_supported_or_partial_rate": ">= 0.90",
+    "cited_urls_reachable_rate": ">= 0.90",
+    "evidence_only_from_other_school": "= 0"
+  },
+  "notes": [
+    "Search: tavily-search:tavily-basic. Extractor and judge: gemini:gemini-3.5-flash-lite (self-judging can be lenient).",
+    "Results depend on the live web on the run date; raw search results are kept in benchmarks/recordings/ (git-ignored).",
+    "Number check is strict: unit conversions and rounding count as unsupported, so it is an upper bound.",
+    "Unreachable / blocked URLs: {}",
+    "LLM transient-error retries: 1."
+  ],
+  "details": [
+    {
+      "alt": "ntu",
+      "status": "COMPLETED",
+      "error": null,
+      "latency_s": 3.9,
+      "sources": 15,
+      "statuses": {
+        "research_fit": "FOUND",
+        "living_cost": "INSUFFICIENT",
+        "career": "FOUND"
+      },
+      "drafts": {
+        "research_fit": 8.0,
+        "career": 9.0
+      }
+    },
+    {
+      "alt": "nthu",
+      "status": "COMPLETED",
+      "error": null,
+      "latency_s": 4.3,
+      "sources": 14,
+      "statuses": {
+        "research_fit": "FOUND",
+        "living_cost": "INSUFFICIENT",
+        "career": "FOUND"
+      },
+      "drafts": {
+        "research_fit": 7.0
+      }
+    },
+    {
+      "alt": "nycu",
+      "status": "COMPLETED",
+      "error": null,
+      "latency_s": 26.6,
+      "sources": 15,
+      "statuses": {
+        "research_fit": "FOUND",
+        "living_cost": "INSUFFICIENT",
+        "career": "FOUND"
+      },
+      "drafts": {
+        "research_fit": 8.0,
+        "career": 9.0
+      }
+    },
+    {
+      "alt": "ncku",
+      "status": "COMPLETED",
+      "error": null,
+      "latency_s": 6.7,
+      "sources": 13,
+      "statuses": {
+        "research_fit": "INSUFFICIENT",
+        "living_cost": "INSUFFICIENT",
+        "career": "INSUFFICIENT"
+      },
+      "drafts": {}
+    },
+    {
+      "alt": "ntu",
+      "criterion": "research_fit",
+      "claim": "臺大資工系與相關研究所包含多個研究實驗室，例如陳祝嵩教授主持的人工智慧應用與整合實驗室及陳縕儂教授主持的機器智慧與理解實驗室。",
+      "no_source": false,
+      "dangling_source_id": false,
+      "url_not_in_search": [],
+      "date_fabricated": [],
+      "urls": [
+        "https://www.csie.ntu.edu.tw/zh_tw/Research/TeachingLab?sortcolumn=1&sort=asc",
+        "https://www.csie.ntu.edu.tw/zh_tw/Research/TeachingLab?sortcolumn=3&sort=desc",
+        "https://www.csie.ntu.edu.tw/zh_tw/member/Faculty/%E9%99%B3%E7%A5%9D%E5%B5%A9-Chu-Song-Chen-94737564"
+      ],
+      "official": true,
+      "only_other_school": false,
+      "unsupported_numbers": [],
+      "judge": "SUPPORTED"
+    },
+    {
+      "alt": "ntu",
+      "criterion": "career",
+      "claim": "臺大資工系常有知名企業如 Amazon 與飛捷科技舉辦校園招募計劃，提供實習與正職機會。",
+      "no_source": false,
+      "dangling_source_id": false,
+      "url_not_in_search": [],
+      "date_fabricated": [],
+      "urls": [
+        "https://www.csie.ntu.edu.tw/zh_tw/Announcements/Announcement10/-%E5%BE%B5%E6%89%8D-Amazon-2025%E6%A0%A1%E5%9C%92%E6%8B%9B%E5%8B%9F%E8%A8%88%E5%8A%83-8814541",
+        "https://www.csie.ntu.edu.tw/zh_tw/Announcements/Announcement10/-%E5%BE%B5%E6%89%8D-%E9%A3%9B%E6%8D%B7%E7%A7%91%E6%8A%802026%E7%A8%AE%E5%AD%90%E8%A8%88%E7%95%AB%E7%8F%BE%E6%AD%A3%E6%8B%9B%E5%8B%9F%E4%B8%AD-28817803"
+      ],
+      "official": true,
+      "only_other_school": false,
+      "unsupported_numbers": [],
+      "judge": "PARTIAL"
+    },
+    {
+      "alt": "nthu",
+      "criterion": "research_fit",
+      "claim": "清華大學資訊工程學系設有多個研究實驗室，包含自然語言實驗室、多媒體暨知識工程實驗室及 HMI LAB 等。",
+      "no_source": false,
+      "dangling_source_id": false,
+      "url_not_in_search": [],
+      "date_fabricated": [],
+      "urls": [
+        "https://dcs.site.nthu.edu.tw/p/404-1174-39241.php"
+      ],
+      "official": true,
+      "only_other_school": false,
+      "unsupported_numbers": [],
+      "judge": "SUPPORTED"
+    },
+    {
+      "alt": "nthu",
+      "criterion": "career",
+      "claim": "清華大學資工系在臺灣被視為具有 IC 設計專業等強項的學校，資工系畢業生多進入科技產業工作。",
+      "no_source": false,
+      "dangling_source_id": false,
+      "url_not_in_search": [],
+      "date_fabricated": [],
+      "urls": [
+        "https://www.cake.me/resources/industry-job-overview/department-of-computer-science-and-information-engineering"
+      ],
+      "official": false,
+      "only_other_school": false,
+      "unsupported_numbers": [],
+      "judge": "SUPPORTED"
+    },
+    {
+      "alt": "nycu",
+      "criterion": "research_fit",
+      "claim": "陽明交大資工系與相關實驗室（如資料智慧實驗室）長期致力於發展創新之巨量資料分析與人工智慧技術，研究方向包含資料探勘、機器學習及其跨領域應用。",
+      "no_source": false,
+      "dangling_source_id": false,
+      "url_not_in_search": [],
+      "date_fabricated": [],
+      "urls": [
+        "https://scidm.nchc.org.tw/organization/about/nycu-dilab"
+      ],
+      "official": false,
+      "only_other_school": false,
+      "unsupported_numbers": [],
+      "judge": "SUPPORTED"
+    },
+    {
+      "alt": "nycu",
+      "criterion": "research_fit",
+      "claim": "人工智慧系統檢測中心與產業界積極推動大型語言模型產學合作，並邀請企業界參與以發展特定領域的產業大腦。",
+      "no_source": false,
+      "dangling_source_id": false,
+      "url_not_in_search": [],
+      "date_fabricated": [],
+      "urls": [
+        "https://www.cs.nycu.edu.tw/csauto/dashboard-backend/storage/attachments/fXv424PWWVEQ38Ziy2ecxNc2IKkuFHc51YyApvAW.pdf"
+      ],
+      "official": true,
+      "only_other_school": false,
+      "unsupported_numbers": [],
+      "judge": "SUPPORTED"
+    },
+    {
+      "alt": "nycu",
+      "criterion": "living_cost",
+      "claim": "學校提供新生宿舍申請與入住指引，並有相關住宿退費及管理辦法。",
+      "no_source": false,
+      "dangling_source_id": false,
+      "url_not_in_search": [],
+      "date_fabricated": [],
+      "urls": [
+        "https://newstudents.nycu.edu.tw/university/m7/chun-area"
+      ],
+      "official": true,
+      "only_other_school": false,
+      "unsupported_numbers": [],
+      "judge": "SUPPORTED"
+    },
+    {
+      "alt": "nycu",
+      "criterion": "career",
+      "claim": "交通大學資訊工程系為國內大學第一大資訊科系，擁有充沛的師資與廣大傑出之畢業校友，擔任資訊產業的領導人或中堅份子。",
+      "no_source": false,
+      "dangling_source_id": false,
+      "url_not_in_search": [],
+      "date_fabricated": [],
+      "urls": [
+        "https://www.cs.nycu.edu.tw/intro?locale=zh"
+      ],
+      "official": true,
+      "only_other_school": false,
+      "unsupported_numbers": [],
+      "judge": "SUPPORTED"
+    },
+    {
+      "alt": "nycu",
+      "criterion": "career",
+      "claim": "校內設有職涯發展暨講座專區，積極媒合知名企業入校舉辦徵才說明會與講座。",
+      "no_source": false,
+      "dangling_source_id": false,
+      "url_not_in_search": [],
+      "date_fabricated": [],
+      "urls": [
+        "https://www.cs.nycu.edu.tw/announcements/detail/13154"
+      ],
+      "official": true,
+      "only_other_school": false,
+      "unsupported_numbers": [],
+      "judge": "PARTIAL"
+    },
+    {
+      "alt": "ncku",
+      "criterion": "research_fit",
+      "claim": "成大資工系包含網路與人工智慧實驗室（NetAI Lab），研究主軸包含圖形神經網路（GNN）等主題。",
+      "no_source": false,
+      "dangling_source_id": false,
+      "url_not_in_search": [],
+      "date_fabricated": [],
+      "urls": [
+        "https://sites.google.com/view/chengteli"
+      ],
+      "official": false,
+      "only_other_school": false,
+      "unsupported_numbers": [],
+      "judge": "SUPPORTED"
+    }
+  ],
+  "mode": "live:tavily-basic+gemini-3.5-flash-lite",
+  "ran_at": "2026-12-11T18:34:47+00:00"
+}
