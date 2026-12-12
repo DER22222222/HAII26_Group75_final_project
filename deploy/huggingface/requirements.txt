@@ -1,0 +1,8 @@
+# Requirements for the Hugging Face Space (installed together with the
+# Space's own gradio[oauth,mcp], spaces and torch). Same as
+# backend/requirements.txt except pydantic: gradio[mcp] needs <=2.12.5,
+# so it is left to the resolver here. The backend tests also pass on it.
+fastapi==0.167.0
+uvicorn[standard]==0.56.0
+httpx==0.29.0
+pydantic>=2.11.10,<=2.12.5

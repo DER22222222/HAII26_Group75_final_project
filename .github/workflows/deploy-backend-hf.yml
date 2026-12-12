@@ -36,7 +36,9 @@ jobs:
       - name: Smoke-test the Space entry point
         working-directory: backend
         run: |
-          pip install gradio==6.33.0
+          # Same extra packages the Space installs, so dependency conflicts fail here first.
+          pip install -r ../deploy/huggingface/requirements.txt "gradio[oauth,mcp]==6.33.0" spaces==0.52.1
+          pytest -q
           cp ../deploy/huggingface/space_app.py .
           PORT=7860 python space_app.py &
           for i in $(seq 1 60); do curl -fs http://127.0.0.1:7860/health && break; sleep 1; done
@@ -69,6 +71,7 @@ jobs:
             backend/ space/
           cp deploy/huggingface/README.md space/README.md
           cp deploy/huggingface/space_app.py space/space_app.py
+          cp deploy/huggingface/requirements.txt space/requirements.txt
           cd space
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
