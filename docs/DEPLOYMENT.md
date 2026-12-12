@@ -55,7 +55,7 @@ Gemini 內建的 Google 搜尋在免費方案下可能沒有額度（2026-12-12 
 
 推送到 `main` 後：
 
-- `Deploy backend to Hugging Face Spaces`：跑測試、試啟動 `space_app.py`，再把 `backend/app`、`requirements.txt`、`space_app.py` 推到 Space。Space 會安裝套件並啟動：根網址是簡單的 Gradio 狀態頁，API 在 `/api/v1/...`、文件在 `/docs`。
+- `Deploy backend to Hugging Face Spaces`：跑測試、試啟動 `space_app.py`，再把 `backend/app`、`requirements.txt`、`space_app.py` 推到 Space。Space 會安裝套件並啟動：狀態頁在 `/status`，API 在 `/api/v1/...`、文件在 `/docs`。
 - `Deploy frontend to GitHub Pages`：跑測試，以 `VITE_API_BASE_URL` 建置並發布到
   `https://der22222222.github.io/HAII26_Group75_final_project/`
 - `Tests`：前後端測試、型別檢查、金鑰外洩掃描。

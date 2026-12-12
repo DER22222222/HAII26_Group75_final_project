@@ -17,7 +17,7 @@ Backend for [Decisio](https://github.com/DER22222222/HAII26_Group75_final_projec
 
 - Health check: `/health`
 - OpenAPI docs: `/docs`
-- The root page is a small Gradio status page; the API itself is the regular FastAPI app (`space_app.py` mounts it). It runs on the free CPU Basic hardware and needs no Docker.
+- Status page: `/status` (Gradio). The API itself is the regular FastAPI app, which `space_app.py` runs. It runs on the free CPU Basic hardware and needs no Docker.
 
 This Space is deployed automatically from the GitHub repository. Configure these in **Settings → Variables and secrets**:
 

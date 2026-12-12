@@ -40,11 +40,12 @@ jobs:
           pip install -r ../deploy/huggingface/requirements.txt "gradio[oauth,mcp]==6.33.0" spaces==0.52.1
           pytest -q
           cp ../deploy/huggingface/space_app.py .
-          PORT=7860 python space_app.py &
+          # GRADIO_SSR_MODE=true as on Spaces: SSR must not take the port.
+          GRADIO_SSR_MODE=true GRADIO_SERVER_PORT=7860 PORT=7860 python space_app.py &
           for i in $(seq 1 60); do curl -fs http://127.0.0.1:7860/health && break; sleep 1; done
           curl -fs http://127.0.0.1:7860/health
           curl -fs -o /dev/null http://127.0.0.1:7860/docs
-          curl -fs -o /dev/null http://127.0.0.1:7860/
+          curl -fs -o /dev/null http://127.0.0.1:7860/status/
           kill %1
 
   deploy:

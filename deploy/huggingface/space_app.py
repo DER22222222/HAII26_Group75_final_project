@@ -1,7 +1,7 @@
 """Hugging Face Space entry point (Gradio SDK, free CPU Basic hardware).
 
 The Space runs the normal Decisio FastAPI app. Gradio only adds a small
-status page at the root URL; every API route (/health, /docs, /api/v1/...)
+status page at /status; every API route (/, /health, /docs, /api/v1/...)
 is served by FastAPI exactly as in local development and Docker.
 
 The deploy workflow copies this file to the Space root next to the backend
@@ -55,9 +55,10 @@ except ImportError:  # CPU hardware, local runs and CI
 with gr.Blocks(title="Decisio API") as status_page:
     gr.Markdown(status_markdown())
 
-# FastAPI routes are registered before this mount, so they take precedence
-# over the Gradio page mounted at "/".
-app = gr.mount_gradio_app(api, status_page, path="/")
+# ssr_mode=False: Spaces turn Gradio's server-side rendering on by default,
+# which starts a Node server on GRADIO_SERVER_PORT (7860) and takes the port
+# away from uvicorn ("address already in use"). The status page needs no SSR.
+app = gr.mount_gradio_app(api, status_page, path="/status", ssr_mode=False)
 
 if __name__ == "__main__":
     uvicorn.run(
