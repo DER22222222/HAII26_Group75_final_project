@@ -13,7 +13,7 @@
  └───────────────┬────────────────────────────────────────────────┘
                  │ HTTPS（只有 AI 與研究需要）
                  ▼
- Hugging Face Spaces（免費 Docker）— FastAPI，無狀態
+ Hugging Face Spaces（免費 Gradio Space）— FastAPI，無狀態
   ├─ 決策引擎 Python 版（權威計算、AI 解釋的數據來源）
   ├─ ResearchService：搜尋（Tavily 或 Gemini 內建搜尋）→ 來源驗證 → Gemini 擷取證據 → 正規化 → 快取
   ├─ AIService：提示詞 → Provider → Pydantic 驗證 → 失敗時規則式備援
@@ -28,7 +28,7 @@
 | 元件 | 服務 | 費用 |
 |---|---|---|
 | 前端 | GitHub Pages | 免費（公開 repo） |
-| 後端 | Hugging Face Spaces（CPU Basic, Docker） | 免費，閒置後休眠，首次喚醒約 30–60 秒 |
+| 後端 | Hugging Face Spaces（CPU Basic, Gradio SDK 掛載 FastAPI，不需 Docker） | 免費，閒置後休眠，首次喚醒約 30–60 秒 |
 | LLM | Google Gemini API（預設 `gemini-3.5-flash-lite`） | 免費層有每分鐘／每日上限；`gemini-2.5-flash` 已不提供給新帳號 |
 | 網路搜尋 | Tavily Search API | 有每月免費 credits，每個準則一次 basic 搜尋 = 1 credit；Gemini 內建搜尋在免費方案下可能沒有額度 |
 | 映像檔 | GHCR | 公開套件免費 |

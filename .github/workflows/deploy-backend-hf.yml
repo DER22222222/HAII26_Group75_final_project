@@ -1,9 +1,11 @@
 name: Deploy backend to Hugging Face Spaces
 
-# Free Docker hosting. Needs, in GitHub repo settings:
+# Free hosting on a Gradio-SDK Space (CPU Basic, no Docker). The Space runs
+# deploy/huggingface/space_app.py, which serves the FastAPI app unchanged.
+# Needs, in GitHub repo settings:
 #   secret   HF_TOKEN  - Hugging Face access token with write access
 #   variable HF_SPACE  - e.g. your-hf-username/decisio-api
-# The LLM key is NOT stored here: set GEMINI_API_KEY as a secret in the Space settings.
+# Keys are NOT stored here: set GEMINI_API_KEY and TAVILY_API_KEY as secrets in the Space settings.
 
 on:
   push:
@@ -31,6 +33,17 @@ jobs:
           python-version: "3.12"
       - working-directory: backend
         run: pip install -r requirements-dev.txt && pytest -q
+      - name: Smoke-test the Space entry point
+        working-directory: backend
+        run: |
+          pip install gradio==6.33.0
+          cp ../deploy/huggingface/space_app.py .
+          PORT=7860 python space_app.py &
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:7860/health && break; sleep 1; done
+          curl -fs http://127.0.0.1:7860/health
+          curl -fs -o /dev/null http://127.0.0.1:7860/docs
+          curl -fs -o /dev/null http://127.0.0.1:7860/
+          kill %1
 
   deploy:
     needs: test
@@ -51,8 +64,11 @@ jobs:
           rsync -a --delete \
             --exclude .git --exclude README.md --exclude tests --exclude .venv \
             --exclude requirements-dev.txt --exclude pytest.ini \
+            --exclude Dockerfile --exclude benchmarks --exclude space_app.py \
+            --exclude '.env*' --exclude __pycache__ --exclude '*.db' \
             backend/ space/
           cp deploy/huggingface/README.md space/README.md
+          cp deploy/huggingface/space_app.py space/space_app.py
           cd space
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

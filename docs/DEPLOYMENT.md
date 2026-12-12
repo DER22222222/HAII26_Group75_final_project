@@ -28,7 +28,7 @@ Gemini 內建的 Google 搜尋在免費方案下可能沒有額度（2026-12-12 
 
 1. 登入 <https://huggingface.co> → **New Space**
    - Space name：`decisio-api`
-   - SDK：**Docker**（Blank）
+   - SDK：**Gradio**（Blank）。不需要 Docker；部署時會用 repo 的 `deploy/huggingface/README.md` 設定覆蓋 Space 設定（Gradio 6.33.0、Python 3.12、入口 `space_app.py`）。
    - Hardware：**CPU basic (free)**
    - Visibility：Public
 2. Space → **Settings → Variables and secrets**：
@@ -55,7 +55,7 @@ Gemini 內建的 Google 搜尋在免費方案下可能沒有額度（2026-12-12 
 
 推送到 `main` 後：
 
-- `Deploy backend to Hugging Face Spaces`：跑測試，再把 `backend/` 推到 Space，Space 會自動建置 Docker。
+- `Deploy backend to Hugging Face Spaces`：跑測試、試啟動 `space_app.py`，再把 `backend/app`、`requirements.txt`、`space_app.py` 推到 Space。Space 會安裝套件並啟動：根網址是簡單的 Gradio 狀態頁，API 在 `/api/v1/...`、文件在 `/docs`。
 - `Deploy frontend to GitHub Pages`：跑測試，以 `VITE_API_BASE_URL` 建置並發布到
   `https://der22222222.github.io/HAII26_Group75_final_project/`
 - `Tests`：前後端測試、型別檢查、金鑰外洩掃描。
@@ -86,7 +86,9 @@ curl.exe https://<你的 HF 帳號>-decisio-api.hf.space/api/v1/research/status
 - [ ] 研究額度不足時的備案：示範「手動新增證據」與「標為未知」
 - [ ] repo 與前端 bundle 中沒有金鑰（CI `secrets-check` 通過）
 
-## 7. Docker 本機模式（含 SQLite）
+## 7. Docker 本機模式（含 SQLite，選用）
+
+只有想在本機跑完整環境時才需要；上線部署不需要 Docker。Docker Desktop 的授權條件請自行確認。
 
 ```powershell
 Copy-Item .env.example .env   # 填入 GEMINI_API_KEY（選填）

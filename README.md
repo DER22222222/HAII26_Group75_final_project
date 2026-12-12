@@ -37,7 +37,7 @@ HAII 2026 期末專題 · Group 75
 | 層 | 技術 | 免費服務 |
 |---|---|---|
 | 前端 | React 19 + TypeScript + Vite + Tailwind CSS + Recharts | GitHub Pages |
-| 後端 | Python 3.12 + FastAPI + Pydantic（公開版無狀態） | Hugging Face Spaces（Docker） |
+| 後端 | Python 3.12 + FastAPI + Pydantic（公開版無狀態） | Hugging Face Spaces（Gradio SDK，免費 CPU Basic，不需 Docker） |
 | AI | `AIProvider`：Gemini（預設 `gemini-3.5-flash-lite`）/ OpenAI 相容 / 離線規則式 | Google Gemini API 免費層 |
 | 研究搜尋 | `SearchResearchProvider`：Tavily / Gemini 內建 Google 搜尋 | Tavily 免費 credits |
 | 本機儲存 | SQLite（Docker named volume，選用） | — |
